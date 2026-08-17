@@ -1,0 +1,53 @@
+flowchart TB
+    subgraph Clients["Client Layer"]
+        CA["Citizen Web / Mobile App<br/>(Next.js, India-only)"]
+        GA["Government Ops Dashboard<br/>(Next.js, role-gated)"]
+    end
+
+    subgraph Edge["Edge"]
+        LB["Load Balancer / API Gateway<br/>TLS termination, rate limiting"]
+    end
+
+    subgraph Backend["Backend (Node.js / Express)"]
+        API["REST API Layer"]
+        VER["Verification Orchestrator"]
+        DEC["Decision Engine<br/>(rule-based guardrails)"]
+        NOTIF["Notification Service"]
+    end
+
+    subgraph AI["AI Reasoning Layer"]
+        GEM["Google Gemini API<br/>(structured JSON verdicts)"]
+    end
+
+    subgraph External["External Data Sources"]
+        WX["Weather: IMD bulletins / OpenWeather / Open-Meteo"]
+        NEWS["News: NewsAPI (India sources)"]
+        SEIS["Seismic: National Center for Seismology / USGS"]
+        OCEAN["INCOIS: Tsunami & Cyclone advisories"]
+        MAPS["Google Maps: Geocoding / Directions / Places"]
+    end
+
+    subgraph Data["Data Layer"]
+        PG[("PostgreSQL + PostGIS")]
+        CACHE[("Redis: cache, rate-limit, OTP store")]
+        STORE[("Object Storage: media (S3 / GCS), signed URLs")]
+    end
+
+    CA -->|HTTPS| LB
+    GA -->|HTTPS| LB
+    LB --> API
+    API --> VER
+    API --> MAPS
+    API --> STORE
+    VER --> WX
+    VER --> NEWS
+    VER --> SEIS
+    VER --> OCEAN
+    VER --> GEM
+    VER --> DEC
+    DEC --> PG
+    API --> PG
+    API --> CACHE
+    DEC --> NOTIF
+    NOTIF -->|push / SMS| CA
+    NOTIF -->|alerts| GA

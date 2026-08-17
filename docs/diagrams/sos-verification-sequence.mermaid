@@ -1,0 +1,28 @@
+sequenceDiagram
+    participant C as Citizen App
+    participant API as Backend API
+    participant CTX as Context Services<br/>(Weather / News / Historical / Geo)
+    participant GEM as Gemini AI
+    participant DEC as Decision Engine
+    participant DB as PostgreSQL + PostGIS
+
+    C->>API: POST /api/sos (location, type, description, media)
+    API->>DB: INSERT sos_reports (status = pending)
+    API->>CTX: Gather context in parallel
+    CTX-->>API: weather, news, historical similarity, geo facts
+    API->>GEM: Verification prompt (report + context, per disaster-type template)
+    GEM-->>API: { isGenuine, probability, confidenceScore, severity, reasoning, ... }
+    API->>DEC: Apply hard geographic/physical constraints
+    Note over DEC: e.g. tsunami >50km inland is capped low<br/>regardless of the model's narrative
+    DEC-->>API: final probability, severity, flags
+    API->>DB: INSERT verification_results (+ context_snapshot for audit)
+    API->>DB: UPDATE sos_reports.status
+    alt confidenceScore < 50
+        API-->>C: status = "verifying" (queued for human / field review)
+    else probability >= 75
+        API-->>C: status = "verified_genuine" + nearest shelter + safe route
+    else probability <= 20
+        API-->>C: status = "verified_fake" (still visible to citizen, not punitive)
+    else
+        API-->>C: status = "verifying" (ambiguous zone -> human review)
+    end

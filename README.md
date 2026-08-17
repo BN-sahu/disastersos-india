@@ -1,0 +1,72 @@
+# DisasterSOS India
+
+AI-verified disaster emergency response for India. Citizens report; the platform checks the report against live weather, news, historical patterns, and geography before treating it as confirmed; verified emergencies get routed to the nearest safe point while government responders coordinate from a live ops dashboard.
+
+> **Status: reference implementation / strong starting point, not a finished production system.** This was built from a comprehensive 20-part specification in one pass. Core flows are real and run end-to-end; some pieces are intentionally scaffolded or documented-only where a production build needs real infrastructure (cloud storage, a licensed SMS gateway, a real Firebase project, etc.) this pass doesn't have access to. See the checklist below for exactly what's what.
+>
+> **Independent project — not an official Government of India application.** In a real life-threatening emergency, call **112**.
+
+## Quick start
+
+```bash
+cp backend/.env.example backend/.env
+cp frontend/.env.local.example frontend/.env.local
+docker-compose up --build
+```
+
+- Frontend: http://localhost:3000
+- Backend: http://localhost:4000/health
+- Every external integration (Gemini, weather, news, maps) has a deterministic mock/fallback, so this runs and is fully demoable with **zero API keys**. Add keys to `backend/.env` as you get them — nothing else needs to change.
+
+To create a government account for `/gov/login`, insert one directly (see `database/schema.sql`'s `admin_users` table) with a bcrypt-hashed password — there's no self-registration by design.
+
+## Documentation
+
+| Doc | Covers |
+|---|---|
+| [`docs/architecture.md`](docs/architecture.md) | System overview, component breakdown, citizen & government workflows, auth flow, folder structure |
+| [`docs/api-design.md`](docs/api-design.md) | Full REST API reference |
+| [`docs/ai-verification-engine.md`](docs/ai-verification-engine.md) | Gemini prompt engineering strategy, per-disaster-type checklists, the hybrid rule+AI decision logic, severity levels, historical similarity, fake-SOS detection |
+| [`docs/operations.md`](docs/operations.md) | Deployment guide, security (incl. DPDP Act 2023/2025 Rules, Aadhaar/UIDAI, TRAI DLT), scalability |
+| [`docs/diagrams/`](docs/diagrams) | System architecture + verification-sequence diagrams (Mermaid) |
+
+## What's implemented vs. roadmap
+
+Mapped against the original spec's 20 requested deliverables:
+
+| # | Deliverable | Status |
+|---|---|---|
+| 1 | System architecture diagram | ✅ Done — `docs/diagrams/system-architecture.mermaid` |
+| 2 | Database schema | ✅ Done — `database/schema.sql`, 9 tables, PostGIS, indexed |
+| 3 | API design | ✅ Done — `docs/api-design.md` |
+| 4 | Authentication flow | ✅ Phone OTP + guest + admin login working; Google login stubbed (needs a real Firebase project); Aadhaar deliberately not mock-implemented — see below |
+| 5 | Citizen workflow | ✅ Done — SOS submission → live verdict → safe route, working end-to-end |
+| 6 | Government workflow | ✅ Core done — live map, stats, recent reports, status override with audit trail. Charts/trends beyond the basics are roadmap |
+| 7 | AI verification workflow | ✅ Done — `docs/ai-verification-engine.md` + `verification.service.js` |
+| 8 | Gemini prompt engineering strategy | ✅ Done — real prompt templates per disaster type, JSON-mode, worked examples |
+| 9 | Folder structure | ✅ Done — see `docs/architecture.md` |
+| 10 | Backend implementation | ✅ Working (18 files, syntax-checked) — see scope notes below |
+| 11 | Frontend implementation | ✅ Working (18 files) — see scope notes below |
+| 12 | Google Maps integration | ⚠️ Partial — `maps.service.js` wraps Geocoding/Directions when a key is supplied; the map UI defaults to Leaflet/OpenStreetMap (zero-config) rather than Google Maps JS |
+| 13 | Disaster verification algorithms | ✅ Done — `decisionEngine.service.js` hard-constraints + Gemini reasoning |
+| 14 | Historical disaster analysis module | ✅ Working with **illustrative seed data** (real, well-known events) — not a complete authoritative record; production needs NDMA/state data ingestion |
+| 15 | News and weather integration | ✅ Done — NewsAPI + OpenWeather/Open-Meteo, real calls with mock fallback |
+| 16 | Safe route recommendation engine | ⚠️ Partial — nearest-shelter ranking works now; hazard-avoiding turn-by-turn routing needs a Google Directions key (straight-line fallback otherwise) |
+| 17 | Admin analytics dashboard | ✅ Core stats/heatmap/clustering working; deeper trend charts are roadmap |
+| 18 | Deployment guide | ✅ Done — `docs/operations.md` + `docker-compose.yml` + Dockerfiles |
+| 19 | Security best practices | ✅ Done — `docs/operations.md`, incl. India-specific compliance notes |
+| 20 | Scalability recommendations | ✅ Done — `docs/operations.md` |
+
+**Deliberately not mock-implemented:** Aadhaar-based login. Aadhaar authentication is legally restricted in India to UIDAI-licensed AUA/KUA entities — a generic app can't just collect and verify Aadhaar numbers. Phone OTP + Google + Guest cover login today; the `users.aadhaar_ref` column and integration point are reserved for a real DigiLocker/licensed-AUA integration. See `docs/architecture.md` §5.
+
+**Not built this pass:** automated test suite · CI pipeline · Kubernetes manifests · full 10-language i18n (pattern + 2 starter languages are in place, `frontend/lib/i18n.js`) · offline SOS queue with background sync · real cloud-storage upload wiring (the schema/API expect signed URLs; nothing uploads binary media yet) · production-grade GIS datasets for coastline/rivers/fault zones (this build uses reasonable point-based approximations, flagged in code comments) · refresh-token rotation.
+
+## Folder structure
+
+```
+disastersos-india/
+├── docs/            # architecture, API, AI engine, operations
+├── database/        # PostgreSQL + PostGIS schema and seed data
+├── backend/         # Node.js / Express API
+└── frontend/        # Next.js citizen + government app
+```
