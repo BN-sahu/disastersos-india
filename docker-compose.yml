@@ -11,12 +11,28 @@ services:
     volumes:
       - db_data:/var/lib/postgresql/data
       - ./database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
-      - ./database/seed_sample_data.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
+      - ./database/migrations/002_disaster_management_tables.sql:/docker-entrypoint-initdb.d/02-migrations.sql:ro
+      - ./database/seed_sample_data.sql:/docker-entrypoint-initdb.d/03-seed.sql:ro
+      - ./database/seed_expanded.sql:/docker-entrypoint-initdb.d/04-seed-expanded.sql:ro
+      - ./database/seed_ops_demo.sql:/docker-entrypoint-initdb.d/05-seed-ops-demo.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U disastersos"]
       interval: 5s
       timeout: 5s
       retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
 
   backend:
     build: ./backend
@@ -24,10 +40,13 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      redis:
+        condition: service_healthy
     env_file:
       - ./backend/.env
     environment:
       DATABASE_URL: postgres://disastersos:disastersos@db:5432/disastersos
+      REDIS_URL: redis://redis:6379
     ports:
       - "4000:4000"
 
@@ -38,8 +57,11 @@ services:
       - backend
     environment:
       NEXT_PUBLIC_API_URL: http://localhost:4000/api
+      NEXT_PUBLIC_SOCKET_URL: http://localhost:4000
+      NEXT_PUBLIC_MAPBOX_TOKEN: ${MAPBOX_TOKEN:-}
     ports:
       - "3000:3000"
 
 volumes:
   db_data:
+  redis_data:

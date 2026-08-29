@@ -28,6 +28,19 @@ export const config = {
   openWeatherApiKey: process.env.OPENWEATHER_API_KEY || null,
   newsApiKey: process.env.NEWSAPI_KEY || null,
   googleMapsApiKey: process.env.GOOGLE_MAPS_API_KEY || null,
+
+  // Mapbox — used for map display, route optimization, and geocoding
+  mapboxToken: process.env.MAPBOX_TOKEN || null,
+
+  // File uploads
+  maxFileSize: Number(process.env.MAX_FILE_SIZE) || 10 * 1024 * 1024, // 10MB
+  uploadDir: process.env.UPLOAD_DIR || './uploads',
+
+  // AI summary refresh interval (ms)
+  aiSummaryInterval: Number(process.env.AI_SUMMARY_INTERVAL) || 30000, // 30s default
+
+  // Redis — used for Socket.IO adapter, caching, and presence tracking
+  redisUrl: process.env.REDIS_URL || null,
 };
 
 if (config.nodeEnv === 'production' && config.jwtSecret === 'dev-only-insecure-secret-change-me') {
