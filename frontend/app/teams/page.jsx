@@ -2,10 +2,15 @@
 import AppLayout from '../../components/layout/AppLayout';
 import { useDisaster } from '../../context/DisasterContext';
 import { STATUS_COLORS } from '../../lib/api';
+import { CardGridSkeleton } from '../../components/LoadingSkeletons';
 import { Users, MapPin, Wrench, Radio } from 'lucide-react';
 
 export default function TeamsPage() {
-  const { teams } = useDisaster();
+  const { teams, loading } = useDisaster();
+
+  if (loading) {
+    return <AppLayout><div className="space-y-4"><CardGridSkeleton cards={8} cols={2} /></div></AppLayout>;
+  }
 
   const byStatus = {
     on_mission: teams.filter(t => t.status === 'on_mission'),

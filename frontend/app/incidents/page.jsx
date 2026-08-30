@@ -3,11 +3,16 @@ import { useState } from 'react';
 import AppLayout from '../../components/layout/AppLayout';
 import { useDisaster } from '../../context/DisasterContext';
 import { SEVERITY_COLORS, STATUS_COLORS, formatTimeAgo } from '../../lib/api';
+import { ListSkeleton } from '../../components/LoadingSkeletons';
 import { AlertTriangle, Filter, Search, MapPin, Users, Clock, ChevronRight } from 'lucide-react';
 
 export default function IncidentsPage() {
-  const { incidents } = useDisaster();
+  const { incidents, loading } = useDisaster();
   const [filter, setFilter] = useState({ severity: '', status: '', type: '', search: '' });
+
+  if (loading) {
+    return <AppLayout><div className="space-y-4"><ListSkeleton rows={8} /></div></AppLayout>;
+  }
 
   const filtered = incidents.filter(i => {
     if (filter.severity && i.severity !== filter.severity) return false;

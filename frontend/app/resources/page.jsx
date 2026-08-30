@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import AppLayout from '../../components/layout/AppLayout';
 import { useDisaster } from '../../context/DisasterContext';
+import { CardGridSkeleton } from '../../components/LoadingSkeletons';
 import { Package, AlertCircle } from 'lucide-react';
 
 const CATEGORY_ICONS = {
@@ -11,8 +12,12 @@ const CATEGORY_ICONS = {
 };
 
 export default function ResourcesPage() {
-  const { resources } = useDisaster();
+  const { resources, loading } = useDisaster();
   const [categoryFilter, setCategoryFilter] = useState('');
+
+  if (loading) {
+    return <AppLayout><div className="space-y-4"><CardGridSkeleton cards={9} /></div></AppLayout>;
+  }
 
   const filtered = categoryFilter ? resources.filter(r => r.category === categoryFilter) : resources;
   const categories = [...new Set(resources.map(r => r.category))].sort();

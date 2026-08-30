@@ -1,11 +1,11 @@
 'use client';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   LayoutDashboard, Map, AlertTriangle, HandHelping, Users, Package, Home,
   Bell, BrainCircuit, FileBarChart, Settings, ChevronLeft, ChevronRight,
-  Shield, Siren, Radio
+  Shield, Siren, Radio, Menu, X
 } from 'lucide-react';
 import { useDisaster } from '../../context/DisasterContext';
 
@@ -25,8 +25,23 @@ const NAV_ITEMS = [
 
 export default function Sidebar() {
   const [collapsed, setCollapsed] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
   const pathname = usePathname();
   const { statistics } = useDisaster();
+
+  // Close mobile sidebar on route change
+  useEffect(() => {
+    setMobileOpen(false);
+  }, [pathname]);
+
+  // Close mobile sidebar on resize to desktop
+  useEffect(() => {
+    function handleResize() {
+      if (window.innerWidth >= 1024) setMobileOpen(false);
+    }
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
 
   const getBadgeCount = (key) => {
     if (!statistics) return 0;
@@ -40,26 +55,31 @@ export default function Sidebar() {
     }
   };
 
-  return (
-    <aside
-      className={`fixed left-0 top-0 h-screen bg-[#0a1628] border-r border-[#1a2d45] z-30 flex flex-col transition-all duration-300 ${
-        collapsed ? 'w-16' : 'w-60'
-      }`}
-    >
+  const sidebarContent = (isMobile = false) => (
+    <>
       {/* Logo */}
       <div className="flex items-center gap-2 px-4 py-4 border-b border-[#1a2d45]">
         <Siren size={22} className="text-amber-400 flex-shrink-0" />
-        {!collapsed && (
+        {(!collapsed || isMobile) && (
           <span className="font-display text-lg tracking-wide text-white truncate">
             DisasterSOS
           </span>
         )}
+        {isMobile && (
+          <button
+            onClick={() => setMobileOpen(false)}
+            className="ml-auto p-1 rounded hover:bg-white/10 text-slate-400"
+            aria-label="Close menu"
+          >
+            <X size={18} />
+          </button>
+        )}
       </div>
 
       {/* Connection status */}
-      <div className={`flex items-center gap-2 px-4 py-2 border-b border-[#1a2d45] ${collapsed ? 'justify-center' : ''}`}>
+      <div className={`flex items-center gap-2 px-4 py-2 border-b border-[#1a2d45] ${collapsed && !isMobile ? 'justify-center' : ''}`}>
         <Radio size={12} className="text-emerald-400 animate-pulse" />
-        {!collapsed && <span className="text-xs text-emerald-400 font-mono">LIVE</span>}
+        {(!collapsed || isMobile) && <span className="text-xs text-emerald-400 font-mono">LIVE</span>}
       </div>
 
       {/* Navigation */}
@@ -73,15 +93,16 @@ export default function Sidebar() {
             <Link
               key={item.href}
               href={item.href}
+              onClick={() => isMobile && setMobileOpen(false)}
               className={`flex items-center gap-3 mx-2 px-3 py-2.5 rounded-lg text-sm transition-all group relative ${
                 isActive
                   ? 'bg-amber-500/10 text-amber-400 border border-amber-500/20'
                   : 'text-slate-400 hover:text-white hover:bg-white/5'
               }`}
-              title={collapsed ? item.label : undefined}
+              title={collapsed && !isMobile ? item.label : undefined}
             >
               <Icon size={18} className="flex-shrink-0" />
-              {!collapsed && (
+              {(!collapsed || isMobile) && (
                 <>
                   <span className="truncate">{item.label}</span>
                   {badgeCount > 0 && (
@@ -95,7 +116,7 @@ export default function Sidebar() {
                   )}
                 </>
               )}
-              {collapsed && badgeCount > 0 && (
+              {collapsed && !isMobile && badgeCount > 0 && (
                 <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-red-500 text-white text-[9px] flex items-center justify-center font-bold">
                   {badgeCount > 9 ? '9+' : badgeCount}
                 </span>
@@ -105,14 +126,55 @@ export default function Sidebar() {
         })}
       </nav>
 
-      {/* Collapse toggle */}
+      {/* Collapse toggle — desktop only */}
+      {!isMobile && (
+        <button
+          onClick={() => setCollapsed(!collapsed)}
+          className="flex items-center justify-center py-3 border-t border-[#1a2d45] text-slate-500 hover:text-white transition-colors"
+          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+        >
+          {collapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
+        </button>
+      )}
+    </>
+  );
+
+  return (
+    <>
+      {/* Mobile hamburger button */}
       <button
-        onClick={() => setCollapsed(!collapsed)}
-        className="flex items-center justify-center py-3 border-t border-[#1a2d45] text-slate-500 hover:text-white transition-colors"
-        aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+        onClick={() => setMobileOpen(true)}
+        className="fixed top-3 left-3 z-50 lg:hidden p-2 bg-[#0a1628]/90 backdrop-blur border border-[#1a2d45] rounded-lg text-slate-400 hover:text-white transition-colors"
+        aria-label="Open menu"
       >
-        {collapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
+        <Menu size={20} />
       </button>
-    </aside>
+
+      {/* Mobile overlay */}
+      {mobileOpen && (
+        <div
+          className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm lg:hidden"
+          onClick={() => setMobileOpen(false)}
+        />
+      )}
+
+      {/* Mobile sidebar — slide-over */}
+      <aside
+        className={`fixed left-0 top-0 h-screen w-72 bg-[#0a1628] border-r border-[#1a2d45] z-50 flex flex-col transition-transform duration-300 lg:hidden ${
+          mobileOpen ? 'translate-x-0' : '-translate-x-full'
+        }`}
+      >
+        {sidebarContent(true)}
+      </aside>
+
+      {/* Desktop sidebar */}
+      <aside
+        className={`fixed left-0 top-0 h-screen bg-[#0a1628] border-r border-[#1a2d45] z-30 flex-col transition-all duration-300 hidden lg:flex ${
+          collapsed ? 'w-16' : 'w-60'
+        }`}
+      >
+        {sidebarContent(false)}
+      </aside>
+    </>
   );
 }

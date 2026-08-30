@@ -3,13 +3,18 @@ import { useState } from 'react';
 import AppLayout from '../../components/layout/AppLayout';
 import { useDisaster } from '../../context/DisasterContext';
 import { STATUS_COLORS, formatTimeAgo } from '../../lib/api';
+import { ListSkeleton } from '../../components/LoadingSkeletons';
 import { HandHelping, Search, Users, Clock, MapPin } from 'lucide-react';
 
 const PRIORITY_COLORS = { low: '#4C9A6A', medium: '#F5A623', high: '#EF7B2E', critical: '#E13438', life_threatening: '#8E1F2B' };
 
 export default function RequestsPage() {
-  const { requests } = useDisaster();
+  const { requests, loading } = useDisaster();
   const [filter, setFilter] = useState({ priority: '', status: '', type: '' });
+
+  if (loading) {
+    return <AppLayout><div className="space-y-4"><ListSkeleton rows={8} /></div></AppLayout>;
+  }
 
   const filtered = requests.filter(r => {
     if (filter.priority && r.priority !== filter.priority) return false;
